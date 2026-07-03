@@ -1,0 +1,42 @@
+# ── Dependencies ──
+node_modules/
+.next/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# ── Environment ──
+.env
+.env.local
+.env.production
+.env.*.local
+
+# ── Database ──
+*.db
+*.sqlite3
+
+# ── IDE ──
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── OS ──
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Flutter ──
+mobile/.dart_tool/
+mobile/.packages
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+
+# ── ML Models (too large for git) ──
+backend/app/ml/saved_models/*.pkl
+backend/app/ml/saved_models/*.h5
