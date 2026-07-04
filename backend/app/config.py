@@ -6,6 +6,8 @@ validated access to every setting the platform needs.
 
 from __future__ import annotations
 
+import secrets
+
 import logging
 from functools import lru_cache
 from typing import Optional
@@ -35,13 +37,11 @@ class Settings(BaseSettings):
     APP_NAME: str = "Sentrix"
     APP_ENV: str = "development"
     DEBUG: bool = True
-    SECRET_KEY: str = "your-secret-key-change-in-production"
+    SECRET_KEY: str = ""  # MUST be set via environment variable
     API_VERSION: str = "v2"
 
     # ── Database ─────────────────────────────────────────────────────────
-    DATABASE_URL: str = (
-        "postgresql+asyncpg://postgres:password@db.supabase.co:5432/postgres"
-    )
+    DATABASE_URL: str = ""  # Set via environment variable for production
     SQLITE_FALLBACK: bool = True
     SQLITE_URL: str = "sqlite+aiosqlite:///./sentrix_v2.db"
 
@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     REDIS_URL: Optional[str] = None
 
     # ── JWT Authentication ───────────────────────────────────────────────
-    JWT_SECRET: str = "your-jwt-secret-change-in-production"
+    JWT_SECRET: str = ""  # MUST be set via environment variable
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 1440  # 24 hours
 
@@ -132,6 +132,26 @@ def get_settings() -> Settings:
     the same ``Settings`` object is reused across the whole application.
     """
     settings = Settings()
+
+    # ── Security: Auto-generate secrets if not set (dev only) ────────
+    if not settings.SECRET_KEY:
+        if settings.is_production:
+            raise ValueError(
+                "CRITICAL: SECRET_KEY must be set in production! "
+                "Generate one with: python -c 'import secrets; print(secrets.token_urlsafe(64))'"
+            )
+        settings.SECRET_KEY = secrets.token_urlsafe(32)
+        logger.warning("⚠️  SECRET_KEY not set — auto-generated for development")
+
+    if not settings.JWT_SECRET:
+        if settings.is_production:
+            raise ValueError(
+                "CRITICAL: JWT_SECRET must be set in production! "
+                "Generate one with: python -c 'import secrets; print(secrets.token_urlsafe(64))'"
+            )
+        settings.JWT_SECRET = secrets.token_urlsafe(32)
+        logger.warning("⚠️  JWT_SECRET not set — auto-generated for development")
+
     logger.info(
         "Settings loaded — app=%s  env=%s  debug=%s",
         settings.APP_NAME,

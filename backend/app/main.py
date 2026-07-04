@@ -70,6 +70,10 @@ def create_app() -> FastAPI:
     """Factory function to create and configure the FastAPI application."""
     settings = get_settings()
 
+    # Disable Swagger UI in production for security
+    docs_url = None if settings.is_production else "/docs"
+    redoc_url = None if settings.is_production else "/redoc"
+
     app = FastAPI(
         title="🛡️ Sentrix v2 API",
         description=(
@@ -87,19 +91,37 @@ def create_app() -> FastAPI:
             "- 🔒 DPDP-compliant Privacy Controls"
         ),
         version="2.0.0",
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url=docs_url,
+        redoc_url=redoc_url,
         lifespan=lifespan,
     )
 
-    # ── CORS ────────────────────────────────────────────────────────────
+    # ── CORS (restricted) ──────────────────────────────────────────────
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins_list,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
+
+    # ── Security Headers Middleware ────────────────────────────────────
+    from starlette.middleware.base import BaseHTTPMiddleware
+    from starlette.requests import Request
+    from starlette.responses import Response
+
+    class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+        async def dispatch(self, request: Request, call_next):
+            response: Response = await call_next(request)
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["X-XSS-Protection"] = "1; mode=block"
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+            response.headers["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=()"
+            return response
+
+    app.add_middleware(SecurityHeadersMiddleware)
 
     # ── Mount Routers ───────────────────────────────────────────────────
     _mount_routers(app)
